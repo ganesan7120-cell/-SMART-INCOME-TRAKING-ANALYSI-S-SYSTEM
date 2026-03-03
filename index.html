@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Income Kanakku Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{margin:0;font-family:Segoe UI;background:#f4f6fb}
+.container{padding:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+.card{color:#fff;padding:15px;border-radius:12px}
+.green{background:#2ecc71}
+.blue{background:#3498db}
+.red{background:#e74c3c}
+.purple{background:#9b59b6}
+
+.section{background:#fff;padding:15px;margin-top:20px;border-radius:12px}
+
+input,select,button{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #ccc}
+button{background:#3498db;color:#fff;border:none}
+
+.expense-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.exp-box{padding:10px;border-radius:10px;color:#fff;text-align:center}
+
+.progress{background:#eee;border-radius:10px;height:20px;margin-top:10px}
+.progress-bar{height:100%;background:#2ecc71;border-radius:10px;text-align:center;color:#fff}
+
+.ai-box{background:#222;color:#fff;padding:10px;border-radius:10px;margin-top:10px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>💰 SMART INCOME TRAKING ANALYSI'S SYSTEM 🥰 </h2>
+
+<div class="cards">
+<div class="card green">Balance ₹ <span id="balance">0</span></div>
+<div class="card blue">Income ₹ <span id="income">0</span></div>
+<div class="card red">Expense ₹ <span id="expense">0</span></div>
+<div class="card purple">Savings ₹ <span id="savings">0</span></div>
+</div>
+
+<!-- Income -->
+<div class="section">
+<h4>Add Income</h4>
+<input id="incomeAmount" type="number">
+<button onclick="addIncome()">Add</button>
+</div>
+
+<!-- Expense -->
+<div class="section">
+<h4>Add Expense</h4>
+<input id="expAmount" type="number">
+<select id="expCategory">
+<option>Food</option><option>Petrol</option><option>Loan</option>
+<option>EMI</option><option>Tea</option><option>Snacks</option>
+<option>Medical</option><option>Recharge</option>
+</select>
+<button onclick="addExpense()">Add</button>
+</div>
+
+<!-- Savings -->
+<div class="section">
+<h4>Add Saving</h4>
+<input id="saveAmount" type="number">
+<button onclick="addSaving()">Add</button>
+</div>
+
+<!-- Budget -->
+<div class="section">
+<h4>Set Monthly Budget</h4>
+<input id="budgetInput" type="number">
+<button onclick="setBudget()">Set Budget</button>
+<p>Budget: ₹ <span id="budget">0</span></p>
+</div>
+
+<!-- Savings Goal -->
+<div class="section">
+<h4>Savings Goal 🎯</h4>
+<input id="goalInput" type="number">
+<button onclick="setGoal()">Set Goal</button>
+<div class="progress">
+<div class="progress-bar" id="goalBar">0%</div>
+</div>
+</div>
+
+<!-- Expense Boxes -->
+<div class="section">
+<h4>Expenses by Category</h4>
+<div id="expenseBoxes" class="expense-boxes"></div>
+</div>
+
+<!-- Charts -->
+<div class="section">
+<h4>Expense Chart 🥧</h4>
+<canvas id="pieChart"></canvas>
+</div>
+
+<div class="section">
+<h4>Monthly Trend 📈</h4>
+<canvas id="lineChart"></canvas>
+</div>
+
+<!-- AI -->
+<div class="section">
+<h4>AI Suggestions 🤖</h4>
+<div id="aiBox" class="ai-box">No suggestions yet</div>
+</div>
+
+</div>
+
+<script>
+
+let totalIncome = +localStorage.getItem("income") || 0;
+let totalExpense = +localStorage.getItem("expense") || 0;
+let totalSaving = +localStorage.getItem("saving") || 0;
+let budget = +localStorage.getItem("budget") || 0;
+let goal = +localStorage.getItem("goal") || 0;
+
+let expenseData = JSON.parse(localStorage.getItem("expData")) || {};
+
+let monthly = JSON.parse(localStorage.getItem("monthly")) || Array(12).fill(0);
+
+function save(){
+localStorage.setItem("income", totalIncome);
+localStorage.setItem("expense", totalExpense);
+localStorage.setItem("saving", totalSaving);
+localStorage.setItem("budget", budget);
+localStorage.setItem("goal", goal);
+localStorage.setItem("expData", JSON.stringify(expenseData));
+localStorage.setItem("monthly", JSON.stringify(monthly));
+}
+
+function addIncome(){
+let amt = +incomeAmount.value;
+totalIncome += amt;
+save(); update();
+}
+
+function addExpense(){
+let amt = +expAmount.value;
+let cat = expCategory.value;
+
+totalExpense += amt;
+expenseData[cat] = (expenseData[cat]||0)+amt;
+
+let m = new Date().getMonth();
+monthly[m] += amt;
+
+save(); update();
+}
+
+function addSaving(){
+let amt = +saveAmount.value;
+totalSaving += amt;
+save(); update();
+}
+
+function setBudget(){
+budget = +budgetInput.value;
+save(); update();
+}
+
+function setGoal(){
+goal = +goalInput.value;
+save(); update();
+}
+
+function update(){
+
+income.innerText = totalIncome;
+expense.innerText = totalExpense;
+savings.innerText = totalSaving;
+balance.innerText = totalIncome - totalExpense - totalSaving;
+budget.innerText = budget;
+
+// budget alert
+if(budget && totalExpense > budget){
+alert("⚠️ Budget Exceeded!");
+}
+
+// expense boxes
+let box = document.getElementById("expenseBoxes");
+box.innerHTML="";
+let total = Object.values(expenseData).reduce((a,b)=>a+b,0);
+
+for(let c in expenseData){
+let p = ((expenseData[c]/total)*100).toFixed(1);
+let d = document.createElement("div");
+d.className="exp-box";
+d.style.background="#3498db";
+d.innerHTML = `${c}<br>₹${expenseData[c]} (${p}%)`;
+box.appendChild(d);
+}
+
+// goal progress
+if(goal){
+let percent = Math.min((totalSaving/goal)*100,100).toFixed(0);
+goalBar.style.width = percent+"%";
+goalBar.innerText = percent+"%";
+}
+
+// AI suggestions
+let msg="";
+if(totalSaving==0) msg+="Start saving money 💰<br>";
+if(expenseData["Food"] > totalExpense*0.4) msg+="Too much Food expense 🍔<br>";
+if(totalExpense > totalIncome) msg+="Spending more than income ⚠️<br>";
+
+aiBox.innerHTML = msg || "Good job 👍";
+
+// charts
+drawCharts();
+}
+
+let pie,line;
+
+function drawCharts(){
+
+let labels = Object.keys(expenseData);
+let data = Object.values(expenseData);
+
+if(pie) pie.destroy();
+pie = new Chart(pieChart,{
+type:'pie',
+data:{labels:labels,datasets:[{data:data}]}
+});
+
+if(line) line.destroy();
+line = new Chart(lineChart,{
+type:'line',
+data:{
+labels:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+datasets:[{label:"Expense",data:monthly}]
+}
+});
+
+}
+
+update();
+
+</script>
+</body>
+</html>
